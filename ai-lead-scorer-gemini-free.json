@@ -1,0 +1,367 @@
+{
+  "name": "AI Lead Scorer (Free Gemini) - n8n",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## AI Lead Scorer (Free Gemini)\n\n1. Get a FREE Gemini API key at https://aistudio.google.com/apikey\n2. Do NOT enable billing on that Google Cloud project \u2014 billing turns the free tier into paid usage.\n3. In n8n, open the **Google Gemini Flash-Lite** node and add a credential: **Google Gemini(PaLM) Api** with your key.\n4. Activate the workflow, then POST a lead to the webhook URL (see README for a curl example).\n\nFree tier is roughly 500 requests/day on Flash-Lite (1 lead = 1 request). If the AI reply is malformed, a rule-based fallback scores the lead instead, so the webhook always answers.",
+        "height": 360,
+        "width": 520,
+        "color": 4
+      },
+      "id": "e897c4fa-b37d-46ae-b6d1-7f2a5d384012",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-lead-scorer",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1ea531cb-180d-448b-82f7-78d0220db848",
+      "name": "Lead Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "notes": "POST JSON: name, phone, email, message, budget, timeline, source."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fa5a2a4e-3e11-434c-abe6-ed156d0db244",
+              "name": "name",
+              "type": "string",
+              "value": "={{ $json.body?.name || '' }}"
+            },
+            {
+              "id": "ce2c6aad-c560-4f05-add7-ef96dfffccc4",
+              "name": "phone",
+              "type": "string",
+              "value": "={{ $json.body?.phone || '' }}"
+            },
+            {
+              "id": "6c3c7d14-e432-4b2a-99cc-6ebdefe2c803",
+              "name": "email",
+              "type": "string",
+              "value": "={{ $json.body?.email || '' }}"
+            },
+            {
+              "id": "bb3d3838-79a5-421d-b306-f2def097f8ab",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.body?.message || '' }}"
+            },
+            {
+              "id": "62cf1b3c-e2b3-4556-bd2d-178af8c79458",
+              "name": "budget",
+              "type": "string",
+              "value": "={{ $json.body?.budget || '' }}"
+            },
+            {
+              "id": "3565795d-762b-4dc9-80b0-8ebc348ff80d",
+              "name": "timeline",
+              "type": "string",
+              "value": "={{ $json.body?.timeline || '' }}"
+            },
+            {
+              "id": "614d4869-d912-4a7e-8029-be83de95a779",
+              "name": "source",
+              "type": "string",
+              "value": "={{ $json.body?.source || 'webhook' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "17675cb3-fe4e-4b25-9701-22d339f93275",
+      "name": "Normalize Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "17e70f75-8e14-48a7-8157-6e092bad3041",
+              "leftValue": "={{ $json.phone }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8c43d5bd-7a43-42bd-8111-50386ba69361",
+      "name": "Validate Lead",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        0
+      ],
+      "notes": "A lead needs at least a phone number."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5ee0cee4-969a-4f8a-8b56-79169108f33d",
+              "name": "status",
+              "type": "string",
+              "value": "invalid"
+            },
+            {
+              "id": "fb5e4a65-74fe-4863-bfdb-511a0f89b45d",
+              "name": "message",
+              "type": "string",
+              "value": "phone is required"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "82159f91-e20f-4f6c-8bbd-82cfb79073f7",
+      "name": "Invalid Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        780,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "c276edfc-8795-4ece-9d6d-0b26408b580b",
+      "name": "Respond Invalid",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1040,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "03fb9373-e192-479b-96fc-5e1800bf0ffa",
+              "name": "prompt",
+              "type": "string",
+              "value": "={{ 'Score this sales lead from 0 to 100 based on buying intent, budget clarity, and urgency. hot = score >= 70, warm = 40-69, cold = below 40. Reply with ONLY valid JSON, no other text, in exactly this shape: {\"score\": 0, \"category\": \"cold\", \"reason\": \"short reason\", \"next_action\": \"short action\"}. Lead: ' + JSON.stringify({name:$json.name,message:$json.message,budget:$json.budget,timeline:$json.timeline,source:$json.source}) }}"
+            }
+          ]
+        },
+        "options": {
+          "includeOtherFields": true
+        }
+      },
+      "id": "bbdc7e58-9dd5-4e41-a879-3f214aecf9fb",
+      "name": "Prepare Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        780,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "options": {
+          "systemMessage": "You are a sales lead qualifier. Score buying intent, budget, and urgency. Reply with ONLY valid JSON: {\"score\": number 0-100, \"category\": \"hot\"|\"warm\"|\"cold\", \"reason\": string, \"next_action\": string}. No markdown, no extra text."
+        }
+      },
+      "id": "e36df75e-f0a9-438f-bd6b-3299564a709b",
+      "name": "AI Lead Scorer Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        1040,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "577cae59-69b2-46a3-918c-2343ef3c80a2",
+      "name": "Google Gemini Flash-Lite",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        140
+      ],
+      "notes": "Add your free Gemini API key credential here (Google Gemini(PaLM) Api)."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const lead = $('Normalize Lead').first().json;\nconst raw = $input.first().json.output || $input.first().json.text || '';\nfunction ruleScore(l){\n  let s=0; const why=[];\n  if(l.budget){s+=30;why.push('budget stated');}\n  const t=(l.timeline||'').toLowerCase();\n  if(/(today|tomorrow|this week|asap|urgent|segera|hari ini|minggu ini)/.test(t)){s+=30;why.push('urgent timeline');}\n  else if(t){s+=10;why.push('timeline stated');}\n  const m=(l.message||'').length;\n  if(m>=40){s+=20;why.push('detailed message');} else if(m>=15){s+=10;why.push('some detail in message');}\n  if((l.email||'').includes('@')){s+=10;why.push('email provided');}\n  if(['whatsapp','telegram'].includes((l.source||'').toLowerCase())){s+=10;why.push('direct messaging source');}\n  s=Math.max(0,Math.min(100,s));\n  return {score:s,reason:'Rule-based fallback: '+(why.join(', ')||'no strong buying signals'),next_action:s>=70?'Contact immediately':s>=40?'Follow up within a day':'Add to nurture list'};\n}\nlet p=null;\ntry{ p=JSON.parse(raw); }catch(e){ const m=String(raw).match(/\\{[\\s\\S]*\\}/); if(m){ try{p=JSON.parse(m[0]);}catch(e2){} } }\nlet scoredBy='ai';\nif(!p || typeof p.score==='undefined' || isNaN(Number(p.score))){ p=ruleScore(lead); scoredBy='rule_fallback'; }\nconst score=Math.max(0,Math.min(100,Math.round(Number(p.score)||0)));\nconst category=score>=70?'hot':score>=40?'warm':'cold';\nreturn [{json:{name:lead.name,phone:lead.phone,email:lead.email,source:lead.source,score,category,reason:p.reason||'',next_action:p.next_action||'',scored_by:scoredBy}}];"
+      },
+      "id": "4a090c84-1c2a-482f-8ce5-e9199f42377e",
+      "name": "Parse Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        -80
+      ],
+      "notes": "Parses AI JSON; rule-based fallback if malformed."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "56b8c5cb-b494-456a-a92a-1da87ed936b8",
+      "name": "Respond Score",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1560,
+        -80
+      ]
+    }
+  ],
+  "connections": {
+    "Lead Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Lead": {
+      "main": [
+        [
+          {
+            "node": "Validate Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Lead": {
+      "main": [
+        [
+          {
+            "node": "Prepare Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invalid Lead": {
+      "main": [
+        [
+          {
+            "node": "Respond Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Prompt": {
+      "main": [
+        [
+          {
+            "node": "AI Lead Scorer Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Lead Scorer Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ],
+      "ai_languageModel": [
+        [
+          {
+            "node": "Google Gemini Flash-Lite",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Score": {
+      "main": [
+        [
+          {
+            "node": "Respond Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
