@@ -208,7 +208,7 @@
       "id": "e36df75e-f0a9-438f-bd6b-3299564a709b",
       "name": "AI Lead Scorer Agent",
       "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 1.8,
+      "typeVersion": 2.2,
       "position": [
         1040,
         -80
